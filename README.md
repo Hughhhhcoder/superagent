@@ -26,6 +26,35 @@
 - `research-maker`, `research-reviewer`
 - `content-maker`, `content-reviewer`
 
+## Workflow Diagram | 工作流程图
+
+```mermaid
+flowchart TD
+  U["User Request / 用户需求"] --> I["Intake / 接收任务"]
+  I --> C["Clarify / 澄清任务"]
+  C --> TP["BuildTaskProfile / 构建任务画像"]
+  TP --> SP["BuildSquadPlan / 构建小队计划"]
+  SP --> RS["RunSquads / 执行小队"]
+
+  RS --> DEV["Development Squad / 开发小队<br/>dev-maker -> dev-reviewer (ACP by default)"]
+  RS --> RES["Research Squad / 调研小队<br/>research-maker -> research-reviewer"]
+  RS --> CON["Content Squad / 内容小队<br/>content-maker -> content-reviewer"]
+
+  DEV --> GP["GroupPacket / 小队结果包"]
+  RES --> GP
+  CON --> GP
+
+  GP --> CG["CollectGroupPackets / 收集结果包"]
+  CG --> XM["CrossSquadMerge / 跨小队合并"]
+  XM --> FG["FinalGate / 最终质量门"]
+  FG --> RP["Report / 结果报告"]
+
+  RS -. "Heartbeat / 心跳" .-> HB["Heartbeat Checks / 心跳校验"]
+  RS -. "Every 5 min / 每5分钟" .-> PR["Progress Reporter / 进度简报<br/>项目进展百分之xx，已完成xxx，正在做xxx。"]
+  PR --> FG
+  HB --> FG
+```
+
 ## Deterministic Progress Reporting | 确定性进度简报
 
 Progress sentence template:

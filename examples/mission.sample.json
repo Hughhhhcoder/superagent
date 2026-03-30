@@ -1,0 +1,11 @@
+{
+  "Mission": "围绕英雄联盟国服15周年庆，先做市场与竞品传播调研，再产出B站视频脚本与发布包",
+  "Context": "目标是在预算1000w内放大活动声量并促进收益增长，需要结合最新舆情、历史节点表现与版本更新情况。",
+  "Constraints": "中文输出；必须给出可执行节奏；证据需可追溯且标注绝对日期；内容产出需覆盖 video_script 最低交付。",
+  "DoD": "输出研究决策结论、备选方案比较、最终推荐，以及可直接发布的脚本包。",
+  "Output": "结构化 RunArtifact，含 TaskProfile/SquadPlan/GroupPackets/FinalVerdict。",
+  "Acceptance": "总分>=90，单项>=16；ResearchGate 与 ContentGate 全部通过；RelevantSkillUse 通过。",
+  "Dependencies": "OpenClaw main 可用；外部来源可访问；允许按 squad plan 串并行执行。",
+  "Evidence": "至少3条来源，含至少1条primary，含cross-check，记录 publishedAt/retrievedAt/version/sourceType/url。",
+  "Risk": "来源过期导致判断偏差；内容与平台调性不匹配；预算投入与转化不成比例。"
+}

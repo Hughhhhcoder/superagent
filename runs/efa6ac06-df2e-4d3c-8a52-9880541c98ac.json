@@ -1,0 +1,138 @@
+{
+  "runId": "efa6ac06-df2e-4d3c-8a52-9880541c98ac",
+  "agentId": "main",
+  "sessionId": "7286abab-b9ce-49fe-a9bb-19e044286c29",
+  "createdAt": "2026-03-28T08:24:27.394664+00:00",
+  "missionContract": {
+    "Mission": "评估一个支付回调稳定性问题并给出修复与发布建议",
+    "Context": "当前线上支付回调偶发超时，影响订单状态一致性。",
+    "Constraints": "保持向后兼容；仅建议最小必要改动；输出中文。",
+    "DoD": "给出可执行修复方案、验证步骤、风险与回滚建议。",
+    "Output": "结构化报告，包含代码建议、验证结果、最终裁决。",
+    "Acceptance": "结论可执行且质量门总分>=90，单项>=16。",
+    "Dependencies": "需要现有网关与日志可用；依赖 OpenClaw agent main。",
+    "Evidence": "代码影响、测试摘要、回归风险、来源与日期。",
+    "Risk": "忽略边界场景导致回归；证据不足导致误判。"
+  },
+  "missionBrief": {},
+  "stateTimeline": [
+    {
+      "state": "Intake",
+      "at": "2026-03-28T08:24:27.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Clarify",
+      "at": "2026-03-28T08:24:28.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Plan",
+      "at": "2026-03-28T08:24:29.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Dispatch",
+      "at": "2026-03-28T08:24:30.394664+00:00",
+      "status": "submitted"
+    },
+    {
+      "state": "Collect",
+      "at": "2026-03-28T08:24:31.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "CrossReview",
+      "at": "2026-03-28T08:24:32.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "FinalGate",
+      "at": "2026-03-28T08:24:33.394664+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Report",
+      "at": "2026-03-28T08:24:34.394664+00:00",
+      "status": "completed"
+    }
+  ],
+  "workUnits": [],
+  "qcRecords": [],
+  "finalVerdict": {
+    "totalScore": 0,
+    "dimensionScores": {
+      "正确性": 0,
+      "完整性": 0,
+      "可执行性": 0,
+      "风险控制": 0,
+      "表达清晰度": 0
+    },
+    "passed": false,
+    "scorePassed": false,
+    "enforcementPassed": false,
+    "enforcementChecks": [
+      {
+        "name": "ExecutionMode",
+        "passed": false,
+        "details": "ExecutionMode missing"
+      },
+      {
+        "name": "FreshnessAudit",
+        "passed": false,
+        "details": "asOfDate missing or invalid; historicalBaseline missing; versionBaseline missing; sources must contain at least 2 items"
+      },
+      {
+        "name": "HistoryVersionFusion",
+        "passed": false,
+        "details": "missing latestSituation,historyTrajectory,versionDelta,realityMapping"
+      },
+      {
+        "name": "CriticalThinking",
+        "passed": false,
+        "details": "no critical WorkUnit found (must include at least one critical=true item)"
+      }
+    ],
+    "rationale": ""
+  },
+  "evidenceIndex": [],
+  "freshnessAudit": {
+    "asOfDate": "",
+    "historicalBaseline": "",
+    "versionBaseline": "",
+    "sources": []
+  },
+  "historyVersionFusion": {
+    "latestSituation": "",
+    "historyTrajectory": "",
+    "versionDelta": "",
+    "realityMapping": ""
+  },
+  "executionMode": "",
+  "enforcementChecks": [
+    {
+      "name": "ExecutionMode",
+      "passed": false,
+      "details": "ExecutionMode missing"
+    },
+    {
+      "name": "FreshnessAudit",
+      "passed": false,
+      "details": "asOfDate missing or invalid; historicalBaseline missing; versionBaseline missing; sources must contain at least 2 items"
+    },
+    {
+      "name": "HistoryVersionFusion",
+      "passed": false,
+      "details": "missing latestSituation,historyTrajectory,versionDelta,realityMapping"
+    },
+    {
+      "name": "CriticalThinking",
+      "passed": false,
+      "details": "no critical WorkUnit found (must include at least one critical=true item)"
+    }
+  ],
+  "residualRisks": [],
+  "nextActions": [],
+  "openclawRunId": "081d6867-3488-4243-b095-9fd5779924f0",
+  "qualityGatePassed": false
+}

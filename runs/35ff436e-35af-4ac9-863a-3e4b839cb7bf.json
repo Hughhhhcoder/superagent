@@ -1,0 +1,184 @@
+{
+  "runId": "35ff436e-35af-4ac9-863a-3e4b839cb7bf",
+  "agentId": "main",
+  "sessionId": "7286abab-b9ce-49fe-a9bb-19e044286c29",
+  "createdAt": "2026-03-28T08:43:56.514910+00:00",
+  "missionContract": {
+    "Mission": "评估一个支付回调稳定性问题并给出修复与发布建议",
+    "Context": "当前线上支付回调偶发超时，影响订单状态一致性。",
+    "Constraints": "保持向后兼容；仅建议最小必要改动；输出中文。",
+    "DoD": "给出可执行修复方案、验证步骤、风险与回滚建议。",
+    "Output": "结构化报告，包含代码建议、验证结果、最终裁决。",
+    "Acceptance": "结论可执行且质量门总分>=90，单项>=16。",
+    "Dependencies": "需要现有网关与日志可用；依赖 OpenClaw agent main。",
+    "Evidence": "代码影响、测试摘要、回归风险、来源与日期。",
+    "Risk": "忽略边界场景导致回归；证据不足导致误判。"
+  },
+  "missionBrief": {},
+  "stateTimeline": [
+    {
+      "state": "Intake",
+      "at": "2026-03-28T08:43:56.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Clarify",
+      "at": "2026-03-28T08:43:57.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Plan",
+      "at": "2026-03-28T08:43:58.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Dispatch",
+      "at": "2026-03-28T08:43:59.514910+00:00",
+      "status": "submitted"
+    },
+    {
+      "state": "Collect",
+      "at": "2026-03-28T08:44:00.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "CrossReview",
+      "at": "2026-03-28T08:44:01.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "FinalGate",
+      "at": "2026-03-28T08:44:02.514910+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Report",
+      "at": "2026-03-28T08:44:03.514910+00:00",
+      "status": "completed"
+    }
+  ],
+  "workUnits": [],
+  "qcRecords": [],
+  "finalVerdict": {
+    "totalScore": 0,
+    "dimensionScores": {
+      "正确性": 0,
+      "完整性": 0,
+      "可执行性": 0,
+      "风险控制": 0,
+      "表达清晰度": 0
+    },
+    "passed": false,
+    "scorePassed": false,
+    "enforcementPassed": false,
+    "enforcementChecks": [
+      {
+        "name": "ExecutionMode",
+        "passed": false,
+        "details": "ExecutionMode missing"
+      },
+      {
+        "name": "ExecutionAttestation",
+        "passed": false,
+        "details": "mismatch fields: mode,cliVersion,runSignature"
+      },
+      {
+        "name": "FreshnessAudit",
+        "passed": false,
+        "details": "asOfDate missing or invalid; historicalBaseline missing; versionBaseline missing; sources must contain at least 3 items; at least one primary source is required; at least one source must have crossCheck=passed; networkStatus must be online, got: missing"
+      },
+      {
+        "name": "HistoryVersionFusion",
+        "passed": false,
+        "details": "missing latestSituation,historyTrajectory,versionDelta,realityMapping"
+      },
+      {
+        "name": "CriticalThinking",
+        "passed": false,
+        "details": "WorkUnits missing"
+      }
+    ],
+    "blockingReason": "offline",
+    "rationale": ""
+  },
+  "evidenceIndex": [],
+  "freshnessAudit": {
+    "asOfDate": "",
+    "historicalBaseline": "",
+    "versionBaseline": "",
+    "networkStatus": "",
+    "sources": []
+  },
+  "freshnessPolicy": {
+    "mode": "standard-horizon",
+    "windowDays": 120,
+    "reason": "Fallback adaptive window for mixed or unclear horizon.",
+    "taskClass": "mixed"
+  },
+  "historyVersionFusion": {
+    "latestSituation": "",
+    "historyTrajectory": "",
+    "versionDelta": "",
+    "realityMapping": ""
+  },
+  "executionMode": "",
+  "executionAttestation": {
+    "mode": "superagent-v2.3-cli",
+    "cliVersion": "2.3.0",
+    "runSignature": "728b4e12-bf85-4580-b2b9-8dedabc96a5a"
+  },
+  "returnedExecutionAttestation": {
+    "mode": "",
+    "cliVersion": "",
+    "runSignature": ""
+  },
+  "enforcementChecks": [
+    {
+      "name": "ExecutionMode",
+      "passed": false,
+      "details": "ExecutionMode missing"
+    },
+    {
+      "name": "ExecutionAttestation",
+      "passed": false,
+      "details": "mismatch fields: mode,cliVersion,runSignature"
+    },
+    {
+      "name": "FreshnessAudit",
+      "passed": false,
+      "details": "asOfDate missing or invalid; historicalBaseline missing; versionBaseline missing; sources must contain at least 3 items; at least one primary source is required; at least one source must have crossCheck=passed; networkStatus must be online, got: missing"
+    },
+    {
+      "name": "HistoryVersionFusion",
+      "passed": false,
+      "details": "missing latestSituation,historyTrajectory,versionDelta,realityMapping"
+    },
+    {
+      "name": "CriticalThinking",
+      "passed": false,
+      "details": "WorkUnits missing"
+    }
+  ],
+  "attempts": [
+    {
+      "attemptNo": 1,
+      "stage": "Initial",
+      "thinking": "xhigh",
+      "sessionId": "7286abab-b9ce-49fe-a9bb-19e044286c29",
+      "openclawRunId": "4523c4ce-c9c6-4c05-8c65-efb644b0e586",
+      "failedChecks": [
+        "ExecutionMode: ExecutionMode missing",
+        "ExecutionAttestation: mismatch fields: mode,cliVersion,runSignature",
+        "FreshnessAudit: asOfDate missing or invalid; historicalBaseline missing; versionBaseline missing; sources must contain at least 3 items; at least one primary source is required; at least one source must have crossCheck=passed; networkStatus must be online, got: missing",
+        "HistoryVersionFusion: missing latestSituation,historyTrajectory,versionDelta,realityMapping",
+        "CriticalThinking: WorkUnits missing",
+        "ScoreGate: totalScore=0, need total>=90 and each>=16"
+      ]
+    }
+  ],
+  "blockingReason": "offline",
+  "residualRisks": [],
+  "nextActions": [],
+  "openclawRunId": "4523c4ce-c9c6-4c05-8c65-efb644b0e586",
+  "qualityGatePassed": false
+}

@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from typing import Any, Dict, List, Tuple
 
@@ -29,6 +30,9 @@ DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS = 180
 DEFAULT_PROGRESS_INTERVAL_SECONDS = 300
 DEFAULT_PROGRESS_ALLOWED_DRIFT_SECONDS = 5
+MIN_ROLE_SUBPROCESS_TIMEOUT_SECONDS = 15
+ROLE_SUBPROCESS_TIMEOUT_GRACE_SECONDS = 5
+MAX_ROLE_RETRY_TIMEOUT_SECONDS = 120
 STRICT_THINKING_LEVELS = {"high", "xhigh"}
 ACP_BLOCKING_REASONS = {"acp_unavailable", "acp_protocol_error", "acp_parse_error"}
 RETRYABLE_ROLE_ERROR_PREFIXES = {
@@ -1014,6 +1018,14 @@ def _run_subprocess(
     )
 
 
+def effective_role_subprocess_timeout(requested_timeout: int) -> int:
+    requested = max(1, int(requested_timeout))
+    return max(
+        MIN_ROLE_SUBPROCESS_TIMEOUT_SECONDS,
+        requested + ROLE_SUBPROCESS_TIMEOUT_GRACE_SECONDS,
+    )
+
+
 _SESSION_LOCK_RE = re.compile(
     r"session file locked \(timeout \d+ms\): pid=(\d+)\s+([^\s\"']+\.jsonl\.lock)"
 )
@@ -1346,9 +1358,15 @@ def run_via_agent(
     cmd.extend(["--thinking", thinking])
 
     def invoke() -> subprocess.CompletedProcess[str]:
-        return _run_subprocess(cmd, timeout=max(timeout + 60, 120))
+        try:
+            return _run_subprocess(cmd, timeout=effective_role_subprocess_timeout(timeout))
+        except subprocess.TimeoutExpired:
+            raise TimeoutError(f"openclaw agent subprocess timed out after {effective_role_subprocess_timeout(timeout)}s")
 
-    proc = invoke()
+    try:
+        proc = invoke()
+    except TimeoutError as exc:
+        return False, {}, f"agent_timeout: {exc}"
     if proc.returncode != 0:
         message = proc.stderr.strip() or proc.stdout.strip() or "openclaw agent failed"
         lowered = message.lower()
@@ -1356,7 +1374,10 @@ def run_via_agent(
             cleanup_stale_session_locks(message)
             run_sessions_cleanup(agent_id=agent_id)
             _run_subprocess(["openclaw", "gateway", "restart"], timeout=180)
-            proc = invoke()
+            try:
+                proc = invoke()
+            except TimeoutError as exc:
+                return False, {}, f"agent_timeout: {exc}"
             if proc.returncode == 0:
                 message = ""
             else:
@@ -1403,11 +1424,17 @@ def run_via_acp(
         cmd.extend(["--server-args", "--reset-session"])
     cmd.extend(["--cwd", str(pathlib.Path.cwd())])
 
-    proc = _run_subprocess(
-        cmd,
-        timeout=max(timeout + 60, 120),
-        input_text=f"{prompt}\nexit\n",
-    )
+    try:
+        proc = _run_subprocess(
+            cmd,
+            timeout=effective_role_subprocess_timeout(timeout),
+            input_text=f"{prompt}\nexit\n",
+        )
+    except subprocess.TimeoutExpired:
+        return False, {
+            "acpSession": {"sessionKey": session_key, "clientSessionId": ""},
+            "acpTranscriptDigest": "",
+        }, f"acp_unavailable: openclaw acp subprocess timed out after {effective_role_subprocess_timeout(timeout)}s"
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     digest = transcript_digest(combined)
     client_session_id = _extract_client_session_id(combined)
@@ -1584,16 +1611,27 @@ def run_role_execution(
     current_prompt = prompt
     current_timeout = int(timeout)
     current_reset_session = bool(reset_session)
+    role_budget_seconds = max(
+        45,
+        effective_role_subprocess_timeout(timeout) * max_rounds + 10,
+    )
+    role_start = time.monotonic()
 
     while round_no < max_rounds:
+        elapsed = int(time.monotonic() - role_start)
+        remaining_budget = role_budget_seconds - elapsed
+        if remaining_budget <= 0:
+            prefix = "acp_unavailable" if requires_acp else "agent_timeout"
+            return False, {}, f"{prefix}: role execution budget exceeded ({role_budget_seconds}s)", "acp" if requires_acp else "agent"
         round_no += 1
+        call_timeout = max(1, min(current_timeout, remaining_budget))
 
         if requires_acp:
             ok, parsed, err = run_via_acp(
                 run_id=run_id,
                 role_key=role_key,
                 prompt=current_prompt,
-                timeout=current_timeout,
+                timeout=call_timeout,
                 reset_session=current_reset_session,
             )
             path = "acp"
@@ -1602,7 +1640,7 @@ def run_role_execution(
             ok, parsed, err = run_via_agent(
                 agent_id=agent_id,
                 prompt=current_prompt,
-                timeout=current_timeout,
+                timeout=call_timeout,
                 thinking=thinking,
                 session_id=effective_session_id,
             )
@@ -1613,7 +1651,10 @@ def run_role_execution(
 
         if round_no < max_rounds and _is_retryable_role_error(err):
             current_prompt = _tighten_prompt_for_retry(current_prompt, err)
-            current_timeout = max(current_timeout + 120, current_timeout * 2)
+            current_timeout = min(
+                MAX_ROLE_RETRY_TIMEOUT_SECONDS,
+                max(current_timeout + 10, int(current_timeout * 1.5)),
+            )
             current_reset_session = False
             continue
 
@@ -1744,6 +1785,8 @@ def run_squad_cycle(
         local_failures.append(error)
         prefix = _clean_str(error).split(":", 1)[0]
         if prefix in ACP_BLOCKING_REASONS:
+            blocking_reason = prefix
+        elif prefix in {"agent_timeout", "agent_runtime_error", "agent_parse_error", "agent_non_json"}:
             blocking_reason = prefix
         return packet, local_failures, blocking_reason
 
@@ -3374,7 +3417,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     heartbeat_summary["eventCount"] = len(artifact["heartbeatLog"])
     artifact["heartbeatSummary"] = heartbeat_summary
 
-    if not artifact.get("qualityGatePassed", False) and last_blocking_reason and not _clean_str(artifact.get("blockingReason")):
+    if not artifact.get("qualityGatePassed", False) and last_blocking_reason and _clean_str(artifact.get("blockingReason")) in {"", "quality_gate_failed"}:
         artifact["blockingReason"] = last_blocking_reason
     if not artifact.get("qualityGatePassed", False) and not _clean_str(artifact.get("blockingReason")):
         artifact["blockingReason"] = "quality_gate_failed"

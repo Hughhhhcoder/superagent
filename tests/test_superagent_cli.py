@@ -2,6 +2,7 @@ import argparse
 import datetime as dt
 import json
 import pathlib
+import subprocess
 import tempfile
 import unittest
 import uuid as uuidlib
@@ -374,6 +375,52 @@ class SuperAgentCliV3Tests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             cli.parse_openclaw_agent_output(json.dumps(payload, ensure_ascii=False))
         self.assertEqual(str(ctx.exception), "payload_timeout")
+
+    def test_effective_role_subprocess_timeout(self):
+        self.assertEqual(cli.effective_role_subprocess_timeout(1), 15)
+        self.assertEqual(cli.effective_role_subprocess_timeout(8), 15)
+        self.assertEqual(cli.effective_role_subprocess_timeout(20), 25)
+
+    def test_run_via_agent_uses_effective_timeout(self):
+        payload = {
+            "runId": "run-ok",
+            "status": "ok",
+            "result": {
+                "payloads": [{"text": "{\"ok\":true}", "mediaUrl": None}],
+                "meta": {"agentMeta": {"sessionId": "sid-ok"}},
+            },
+        }
+        completed = cli.subprocess.CompletedProcess(
+            args=["openclaw"],
+            returncode=0,
+            stdout=json.dumps(payload, ensure_ascii=False),
+            stderr="",
+        )
+        with mock.patch("superagent_cli._run_subprocess", return_value=completed) as mocked_subprocess:
+            ok, parsed, err = cli.run_via_agent(
+                agent_id="main",
+                prompt="json only",
+                timeout=8,
+                thinking="high",
+                session_id="sid-1",
+            )
+        self.assertTrue(ok)
+        self.assertEqual(err, "")
+        self.assertTrue(isinstance(parsed.get("modelJson"), dict))
+        self.assertEqual(mocked_subprocess.call_args.kwargs.get("timeout"), 15)
+
+    def test_run_via_agent_subprocess_timeout_returns_agent_timeout(self):
+        with mock.patch("superagent_cli._run_subprocess", side_effect=subprocess.TimeoutExpired(cmd=["openclaw"], timeout=15)):
+            ok, parsed, err = cli.run_via_agent(
+                agent_id="main",
+                prompt="json only",
+                timeout=8,
+                thinking="high",
+                session_id="sid-1",
+            )
+        self.assertFalse(ok)
+        self.assertEqual(parsed, {})
+        self.assertIn("agent_timeout:", err)
 
     def test_run_sessions_cleanup_handles_runtime_error(self):
         with mock.patch("superagent_cli._run_subprocess", side_effect=FileNotFoundError("openclaw not found")):

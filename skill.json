@@ -1,0 +1,26 @@
+{
+  "name": "superagent",
+  "version": "3.1.0",
+  "description": "OpenClaw SuperAgent v3.1：固定三小队（development/research/content）maker-reviewer 编排架构。主Agent负责任务建模、路由、跨小队合并与最终裁决；小队输出 GroupPacket，并执行技能感知、证据时效融合、自动纠偏、heartbeat 持续监控、每5分钟真实进度简报（stdout+artifact 双通道）与子agent会话自动清理。",
+  "author": "cloudboy",
+  "homepage": "https://clawhub.ai",
+  "keywords": [
+    "superagent",
+    "openclaw",
+    "squad-based-orchestration",
+    "maker-reviewer",
+    "development",
+    "research",
+    "content",
+    "skills",
+    "acp",
+    "group-packet",
+    "quality-gate",
+    "progress-reporting",
+    "session-cleanup",
+    "cli",
+    "discord",
+    "中文",
+    "chinese"
+  ]
+}

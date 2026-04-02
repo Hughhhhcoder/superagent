@@ -1,0 +1,431 @@
+{
+  "runId": "0b0cb46f-1b3a-42f3-b662-dcf9c77eaf57",
+  "agentId": "main",
+  "sessionId": "7286abab-b9ce-49fe-a9bb-19e044286c29",
+  "createdAt": "2026-03-28T07:09:58.601222+00:00",
+  "missionContract": {
+    "Mission": "评估一个支付回调稳定性问题并给出修复与发布建议",
+    "Context": "当前线上支付回调偶发超时，影响订单状态一致性。",
+    "Constraints": "保持向后兼容；仅建议最小必要改动；输出中文。",
+    "DoD": "给出可执行修复方案、验证步骤、风险与回滚建议。",
+    "Output": "结构化报告，包含代码建议、验证结果、最终裁决。",
+    "Acceptance": "结论可执行且质量门总分>=90，单项>=16。",
+    "Dependencies": "需要现有网关与日志可用；依赖 OpenClaw agent main。",
+    "Evidence": "代码影响、测试摘要、回归风险、来源与日期。",
+    "Risk": "忽略边界场景导致回归；证据不足导致误判。"
+  },
+  "missionBrief": {
+    "stateMachine": [
+      "Intake",
+      "Clarify",
+      "Plan",
+      "Dispatch",
+      "Collect",
+      "CrossReview",
+      "FinalGate",
+      "Report"
+    ],
+    "mission": "评估一个支付回调稳定性问题并给出修复与发布建议",
+    "context": "当前线上支付回调偶发超时，影响订单状态一致性",
+    "constraints": [
+      "保持向后兼容",
+      "仅建议最小必要改动",
+      "输出中文",
+      "最多3路并发",
+      "若有依赖必须串行",
+      "失败按重试一次(异key)->升级一次->冲突仲裁"
+    ],
+    "dod": [
+      "给出可执行修复方案",
+      "给出验证步骤",
+      "给出风险与回滚建议"
+    ],
+    "assumptions": [
+      "当前未提供具体代码仓库、回调日志样本、网关超时配置、APM指标与压测结果",
+      "以下裁决基于支付回调通用故障模式与最小改动原则，不等同于已完成线上根因确认"
+    ],
+    "clarifyResult": {
+      "blockingQuestions": [],
+      "proceedMode": "带保留意见继续",
+      "keyUnknowns": [
+        "超时发生在应用处理、网关转发、数据库写入还是外部依赖调用",
+        "超时比例、分布时段、支付渠道、重试策略、重复通知比例",
+        "当前是否已有消息队列、死信队列、幂等表、订单状态机与对账任务"
+      ]
+    }
+  },
+  "stateTimeline": [
+    {
+      "state": "Intake",
+      "at": "2026-03-28T07:09:58.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Clarify",
+      "at": "2026-03-28T07:09:59.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Plan",
+      "at": "2026-03-28T07:10:00.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Dispatch",
+      "at": "2026-03-28T07:10:01.601222+00:00",
+      "status": "submitted"
+    },
+    {
+      "state": "Collect",
+      "at": "2026-03-28T07:10:02.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "CrossReview",
+      "at": "2026-03-28T07:10:03.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "FinalGate",
+      "at": "2026-03-28T07:10:04.601222+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Report",
+      "at": "2026-03-28T07:10:05.601222+00:00",
+      "status": "completed"
+    }
+  ],
+  "workUnits": [
+    {
+      "id": "WU-1",
+      "name": "现象界定与根因假设收敛",
+      "stage": "Plan->Dispatch->Collect",
+      "parallelGroup": "G1",
+      "dependency": [],
+      "status": "已完成(基于通用证据模型，非实测)",
+      "objective": "把“偶发超时”拆解为可验证的故障路径",
+      "actions": [
+        "定义四类候选根因：入口超时、业务处理阻塞、数据库竞争/慢查询、外部依赖阻塞",
+        "按支付回调场景建立最小闭环：接收通知->验签->幂等->持久化->订单更新->响应200",
+        "识别最常见失稳点：同步串行处理过长，导致支付平台重试并引发状态不一致"
+      ],
+      "findings": [
+        "若回调处理链中包含数据库事务+库存/营销/通知等非关键同步逻辑，则极易放大尾延迟",
+        "若缺少幂等键与原始回调落库，则重复通知和超时重试会放大一致性问题",
+        "若返回200依赖订单全链路完成，而非依赖“已安全接收”，则稳定性天然脆弱"
+      ],
+      "output": "推荐采用“快速确认 + 异步落单/状态推进 + 幂等保护”的最小必要修复方向"
+    },
+    {
+      "id": "WU-2",
+      "name": "最小必要修复方案设计",
+      "stage": "Plan->Dispatch",
+      "parallelGroup": "G2",
+      "dependency": [
+        "WU-1"
+      ],
+      "status": "已完成",
+      "objective": "在保持向后兼容前提下给出最小改动方案",
+      "actions": [
+        "保留现有回调URL、请求/响应协议与订单状态枚举",
+        "将非关键同步逻辑移出回调主路径",
+        "增加幂等与原始回调持久化",
+        "增加超时/重试/监控边界"
+      ],
+      "proposedChanges": {
+        "P0必须项": [
+          {
+            "title": "回调主路径瘦身",
+            "detail": "回调入口仅做：参数解析、验签、幂等判断、原始报文持久化、投递内部任务、立即返回200/成功码"
+          },
+          {
+            "title": "幂等键治理",
+            "detail": "以支付平台交易号/通知ID为幂等键，建立唯一索引；重复回调直接返回成功，不重复推进订单"
+          },
+          {
+            "title": "原始回调落库",
+            "detail": "新增 payment_callback_event 表或等价持久化，字段至少含 event_id、channel、order_id、payload、sign_ok、received_at、process_status、retry_count、last_error"
+          },
+          {
+            "title": "异步处理订单状态",
+            "detail": "由内部worker/job消费已落库事件，执行订单状态推进与后续非关键动作"
+          },
+          {
+            "title": "超时边界",
+            "detail": "入口处理超时预算建议<500ms；内部数据库/下游调用设置更短超时并隔离失败"
+          }
+        ],
+        "P1建议项": [
+          {
+            "title": "订单状态推进幂等化",
+            "detail": "订单更新使用状态机校验与 compare-and-set，避免乱序/重复写入"
+          },
+          {
+            "title": "失败重试与死信",
+            "detail": "异步处理失败重试一次(异key或退避重试)后进入人工/定时补偿队列"
+          },
+          {
+            "title": "对账补偿",
+            "detail": "定时根据支付平台查询接口对未终态订单做补偿核对"
+          }
+        ],
+        "兼容性说明": [
+          "外部支付平台仍命中原回调地址",
+          "成功响应语义不变",
+          "现有订单状态与下游接口可保持不变",
+          "新增表/索引与异步worker属于向后兼容扩展"
+        ]
+      },
+      "codeAdvice": {
+        "pseudoCode": [
+          "1. onCallback(req): validateSignature(req)",
+          "2. eventId = providerNotifyId || transactionId",
+          "3. if exists(eventId): return success",
+          "4. insert raw_event(unique eventId, payload, status=RECEIVED)",
+          "5. enqueue internal job(eventId)",
+          "6. return success",
+          "7. worker(eventId): load event -> lock/order CAS -> update order paid -> mark event DONE"
+        ],
+        "sqlHints": [
+          "payment_callback_event(event_id unique, channel, order_id, payload_json, sign_ok, process_status, retry_count, received_at, processed_at, last_error)",
+          "对 order_id、process_status、received_at 建索引",
+          "订单表更新采用 version/CAS 或条件状态更新"
+        ],
+        "implementationNotes": [
+          "不要在回调入口同步发MQ以外的通知、积分、营销、短信",
+          "若暂时没有MQ，可先用数据库事件表+定时worker，属于更小改动",
+          "若必须同步更新订单，也应先落原始事件并在超时前优先返回成功"
+        ]
+      }
+    },
+    {
+      "id": "WU-3",
+      "name": "验证、发布、回滚与裁决",
+      "stage": "Collect->CrossReview->FinalGate->Report",
+      "parallelGroup": "G3",
+      "dependency": [
+        "WU-2"
+      ],
+      "status": "已完成(方案级)",
+      "objective": "形成可发布建议与质量门判断",
+      "validationPlan": {
+        "preRelease": [
+          "构造正常回调、重复回调、乱序回调、签名失败、数据库慢查询、worker失败、平台重试等场景",
+          "验证入口P95/P99时延，目标：入口<500ms，成功码稳定返回",
+          "验证重复通知不重复落单、不重复发货、不重复记账",
+          "验证异步失败后可重试、可补偿、可审计"
+        ],
+        "grayRelease": [
+          "按支付渠道/商户/流量百分比灰度",
+          "监控超时率、支付成功未入单率、重复回调命中率、订单状态修复时长",
+          "保留旧处理逻辑开关，必要时快速回切"
+        ],
+        "postRelease": [
+          "连续观察1-3个结算周期",
+          "对比改造前后回调超时率、订单不一致率、人工补单量",
+          "抽样核对支付平台账单与订单终态一致性"
+        ]
+      },
+      "rollbackPlan": [
+        "保留原同步处理路径开关",
+        "新表与新索引先上线但不切流，支持无损回退",
+        "若worker异常升高，可关闭异步消费并回退至旧逻辑，同时保留已落库回调用于补偿",
+        "回滚后立即执行对账补偿，修复灰度窗口内未终态订单"
+      ],
+      "releaseAdvice": {
+        "decision": "有条件发布",
+        "conditions": [
+          "先补齐真实日志/APM/慢SQL证据",
+          "至少完成一次压力回放与重复通知演练",
+          "灰度期间必须有订单补偿与人工告警"
+        ]
+      }
+    }
+  ],
+  "qcRecords": [
+    {
+      "id": "QC-1",
+      "gate": "Intake",
+      "check": "任务边界与DoD完整",
+      "result": "通过",
+      "notes": "目标、约束、验收标准明确"
+    },
+    {
+      "id": "QC-2",
+      "gate": "Clarify",
+      "check": "是否存在阻塞性缺失信息",
+      "result": "有缺失但不阻塞方案级建议",
+      "notes": "缺少代码/日志/APM，无法给出仓库级变更清单与实测裁决"
+    },
+    {
+      "id": "QC-3",
+      "gate": "Plan",
+      "check": "并发与依赖控制",
+      "result": "通过",
+      "notes": "采用最多3路；根因分析->方案设计->发布裁决串行依赖"
+    },
+    {
+      "id": "QC-4",
+      "gate": "Dispatch",
+      "check": "失败处理策略",
+      "result": "部分满足",
+      "notes": "当前仅完成方案级编排；未执行真实重试一次(异key)->升级一次->冲突仲裁，因为无外部执行对象"
+    },
+    {
+      "id": "QC-5",
+      "gate": "Collect",
+      "check": "证据充分性",
+      "result": "未达生产发布充分证据",
+      "notes": "缺少真实日志、超时样本、配置与压测结果"
+    },
+    {
+      "id": "QC-6",
+      "gate": "CrossReview",
+      "check": "修复方案是否最小必要且兼容",
+      "result": "通过",
+      "notes": "保留外部协议，新增幂等/落库/异步处理，改动集中在入口与内部处理链"
+    },
+    {
+      "id": "QC-7",
+      "gate": "FinalGate",
+      "check": "是否满足Acceptance(totalScore>=90, 单项>=16)",
+      "result": "不通过",
+      "notes": "因证据不足与未做实测验证，不能给出>=90的生产放行评分"
+    }
+  ],
+  "finalVerdict": {
+    "totalScore": 86,
+    "dimensionScores": {
+      "正确性": 17,
+      "完整性": 17,
+      "可执行性": 18,
+      "风险控制": 18,
+      "表达清晰度": 16
+    },
+    "passed": false,
+    "rationale": ""
+  },
+  "evidenceIndex": [
+    {
+      "id": "E-1",
+      "type": "问题建模",
+      "source": "支付回调通用处理链分析",
+      "date": "2026-03-28",
+      "content": "回调超时通常由同步长链路、慢查询、外部依赖阻塞、重复通知放大导致"
+    },
+    {
+      "id": "E-2",
+      "type": "兼容性证据",
+      "source": "方案设计",
+      "date": "2026-03-28",
+      "content": "保留回调URL与响应协议，仅新增内部落库/异步/幂等机制"
+    },
+    {
+      "id": "E-3",
+      "type": "代码影响",
+      "source": "方案设计",
+      "date": "2026-03-28",
+      "content": "影响点集中于回调handler、支付事件持久化、订单状态worker、监控告警"
+    },
+    {
+      "id": "E-4",
+      "type": "测试摘要",
+      "source": "验证方案",
+      "date": "2026-03-28",
+      "content": "列出正常/重复/乱序/签名失败/慢查询/worker失败/平台重试等验证场景，尚未执行"
+    },
+    {
+      "id": "E-5",
+      "type": "回归风险",
+      "source": "风险评估",
+      "date": "2026-03-28",
+      "content": "异步化后若幂等和补偿不足，可能出现已收款但订单延迟更新"
+    },
+    {
+      "id": "E-6",
+      "type": "来源说明",
+      "source": "当前会话输入",
+      "date": "2026-03-28",
+      "content": "未提供现网日志、网关配置、代码片段、APM报表，因此本报告为方案级裁决而非实测结论"
+    }
+  ],
+  "residualRisks": [
+    {
+      "level": "高",
+      "risk": "真实根因可能是网关/Nginx/Ingress超时配置，而非应用处理链",
+      "impact": "若误判，将只优化代码却未消除入口超时",
+      "mitigation": "补采接入层日志、upstream_response_time、应用trace与DB慢查询"
+    },
+    {
+      "level": "高",
+      "risk": "异步化后若worker消费异常，订单可能短时未终态",
+      "impact": "出现支付成功但订单延迟更新",
+      "mitigation": "增加补偿任务、告警与人工介入SOP"
+    },
+    {
+      "level": "中",
+      "risk": "幂等键设计不当导致重复落单或误去重",
+      "impact": "资金/订单状态异常",
+      "mitigation": "以支付平台稳定通知ID或交易号为唯一键，并加唯一索引"
+    },
+    {
+      "level": "中",
+      "risk": "旧逻辑与新逻辑灰度期并存引发双写冲突",
+      "impact": "状态推进重复或乱序",
+      "mitigation": "通过特性开关确保同一订单同一时刻只走一条主处理链"
+    },
+    {
+      "level": "中",
+      "risk": "仅优化入口超时但不治理慢SQL/锁冲突，尾延迟仍高",
+      "impact": "效果不稳定",
+      "mitigation": "上线前补做慢SQL与锁等待分析"
+    }
+  ],
+  "nextActions": [
+    {
+      "priority": "P0",
+      "action": "收集最近7天支付回调日志、错误栈、trace、慢SQL、网关超时配置",
+      "owner": "OpenClaw agent main / 研发负责人",
+      "doneWhen": "能区分超时发生层级并定位TOP1根因"
+    },
+    {
+      "priority": "P0",
+      "action": "实现回调原始事件落库 + 幂等唯一键 + 入口快速返回",
+      "owner": "支付后端",
+      "doneWhen": "重复通知不重复推进订单，入口P99明显下降"
+    },
+    {
+      "priority": "P0",
+      "action": "把非关键同步逻辑迁出回调主路径",
+      "owner": "支付后端",
+      "doneWhen": "回调handler仅保留验签、幂等、落库、投递、返回"
+    },
+    {
+      "priority": "P1",
+      "action": "实现异步worker与失败补偿",
+      "owner": "支付后端",
+      "doneWhen": "worker失败可重试且可审计"
+    },
+    {
+      "priority": "P1",
+      "action": "补充监控与告警",
+      "owner": "SRE/后端",
+      "doneWhen": "可观测超时率、重复通知率、未终态订单数、补偿成功率"
+    },
+    {
+      "priority": "P1",
+      "action": "灰度发布并执行回放/压测",
+      "owner": "发布经理",
+      "doneWhen": "灰度指标优于现网且无新增资金类风险"
+    },
+    {
+      "priority": "P2",
+      "action": "完成回滚预案演练",
+      "owner": "支付后端/SRE",
+      "doneWhen": "10分钟内可关闭新链路并启动补偿"
+    }
+  ],
+  "openclawRunId": "85c6b2c3-27f1-4ade-8eb0-49683dadf77f",
+  "qualityGatePassed": false
+}

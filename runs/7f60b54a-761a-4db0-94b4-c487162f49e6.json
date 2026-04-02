@@ -1,0 +1,138 @@
+{
+  "runId": "7f60b54a-761a-4db0-94b4-c487162f49e6",
+  "agentId": "main",
+  "sessionId": "",
+  "createdAt": "2026-03-28T13:49:26.960358+00:00",
+  "missionContract": {
+    "Mission": "评估一个支付回调稳定性问题并给出修复与发布建议",
+    "Context": "当前线上支付回调偶发超时，影响订单状态一致性。",
+    "Constraints": "保持向后兼容；仅建议最小必要改动；输出中文。",
+    "DoD": "给出可执行修复方案、验证步骤、风险与回滚建议。",
+    "Output": "结构化报告，包含代码建议、验证结果、最终裁决。",
+    "Acceptance": "结论可执行且质量门总分>=90，单项>=16。",
+    "Dependencies": "需要现有网关与日志可用；依赖 OpenClaw agent main。",
+    "Evidence": "代码影响、测试摘要、回归风险、来源与日期。",
+    "Risk": "忽略边界场景导致回归；证据不足导致误判。"
+  },
+  "missionBrief": {},
+  "stateTimeline": [
+    {
+      "state": "Intake",
+      "at": "2026-03-28T13:49:26.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Clarify",
+      "at": "2026-03-28T13:49:27.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Plan",
+      "at": "2026-03-28T13:49:28.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Dispatch",
+      "at": "2026-03-28T13:49:29.960358+00:00",
+      "status": "submitted"
+    },
+    {
+      "state": "Collect",
+      "at": "2026-03-28T13:49:30.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "CrossReview",
+      "at": "2026-03-28T13:49:31.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "FinalGate",
+      "at": "2026-03-28T13:49:32.960358+00:00",
+      "status": "completed"
+    },
+    {
+      "state": "Report",
+      "at": "2026-03-28T13:49:33.960358+00:00",
+      "status": "completed"
+    }
+  ],
+  "workUnits": [],
+  "qcRecords": [],
+  "finalVerdict": {
+    "totalScore": 0,
+    "dimensionScores": {
+      "正确性": 0,
+      "完整性": 0,
+      "可执行性": 0,
+      "风险控制": 0,
+      "表达清晰度": 0
+    },
+    "passed": false,
+    "scorePassed": false,
+    "enforcementPassed": true,
+    "enforcementChecks": [],
+    "blockingReason": "",
+    "rationale": ""
+  },
+  "evidenceIndex": [],
+  "freshnessAudit": {
+    "asOfDate": "",
+    "historicalBaseline": "",
+    "versionBaseline": "",
+    "networkStatus": "",
+    "sources": []
+  },
+  "freshnessPolicy": {
+    "mode": "standard-horizon",
+    "windowDays": 120,
+    "reason": "Fallback adaptive window for mixed or unclear horizon.",
+    "taskClass": "mixed"
+  },
+  "historyVersionFusion": {
+    "latestSituation": "",
+    "historyTrajectory": "",
+    "versionDelta": "",
+    "realityMapping": ""
+  },
+  "executionPath": "acp",
+  "executionMode": "",
+  "executionAttestation": {
+    "mode": "superagent-v2.4-cli",
+    "cliVersion": "2.4.0",
+    "runSignature": "3ecf839f-417b-4f27-bb35-2e367ba189a1"
+  },
+  "returnedExecutionAttestation": {
+    "mode": "",
+    "cliVersion": "",
+    "runSignature": ""
+  },
+  "acpSession": {
+    "sessionKey": "superagent:acp:7f60b54a-761a-4db0-94b4-c487162f49e6",
+    "clientSessionId": ""
+  },
+  "acpTranscriptDigest": "sha256:0f81a0497aef0589:len=271",
+  "enforcementChecks": [],
+  "attempts": [
+    {
+      "attemptNo": 1,
+      "stage": "Initial",
+      "thinking": "xhigh",
+      "executionPath": "acp",
+      "acpSession": {
+        "sessionKey": "superagent:acp:7f60b54a-761a-4db0-94b4-c487162f49e6",
+        "clientSessionId": ""
+      },
+      "sessionId": "",
+      "openclawRunId": "",
+      "failedChecks": [
+        "acp_parse_error: No JSON object found in model output"
+      ]
+    }
+  ],
+  "blockingReason": "acp_parse_error",
+  "residualRisks": [],
+  "nextActions": [],
+  "openclawRunId": "",
+  "qualityGatePassed": false
+}

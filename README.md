@@ -18,6 +18,7 @@ SuperAgent v3.1 is a squad-based OpenClaw orchestrator.
 - Subagents must assess and use relevant skills when materially helpful.
 - Main agent consumes `GroupPacket` outputs, then runs common + task-specific quality gates.
 - Heartbeat monitoring tracks main + squad activity and fails the run when liveness checks are missing.
+- Subagent idle watchdog is configurable via `--subagent-idle-timeout`; if a subagent shows no progress past this window, the role is marked timeout.
 - Main agent emits one-line progress updates every 5 minutes: `项目进展百分之{xx}，已完成{xxx}，正在做{yyy}。`
 - Progress cadence + truthfulness are hard gates (`ProgressCadence`, `ProgressTruthfulness`); mismatch blocks completion.
 - Run end enforces subagent session cleanup (`openclaw sessions cleanup`); cleanup failure blocks completion (`SessionCleanup`).

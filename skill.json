@@ -18,6 +18,7 @@
     "quality-gate",
     "progress-reporting",
     "session-cleanup",
+    "subagent-timeout",
     "cli",
     "discord",
     "中文",

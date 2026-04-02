@@ -30,11 +30,21 @@ DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS = 180
 DEFAULT_PROGRESS_INTERVAL_SECONDS = 300
 DEFAULT_PROGRESS_ALLOWED_DRIFT_SECONDS = 5
+DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS = 180
 MIN_ROLE_SUBPROCESS_TIMEOUT_SECONDS = 15
 ROLE_SUBPROCESS_TIMEOUT_GRACE_SECONDS = 5
 MAX_ROLE_RETRY_TIMEOUT_SECONDS = 120
 STRICT_THINKING_LEVELS = {"high", "xhigh"}
 ACP_BLOCKING_REASONS = {"acp_unavailable", "acp_protocol_error", "acp_parse_error"}
+RUNTIME_BLOCKING_REASONS = {
+    "agent_timeout",
+    "agent_runtime_error",
+    "agent_parse_error",
+    "agent_non_json",
+    "acp_unavailable",
+    "acp_protocol_error",
+    "acp_parse_error",
+}
 RETRYABLE_ROLE_ERROR_PREFIXES = {
     "agent_timeout",
     "agent_non_json",
@@ -1605,6 +1615,7 @@ def run_role_execution(
     session_id: str,
     reset_session: bool,
     attempt_no: int = 1,
+    subagent_idle_timeout: int = DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
 ) -> Tuple[bool, Dict[str, Any], str, str]:
     max_rounds = 2
     round_no = 0
@@ -1625,6 +1636,9 @@ def run_role_execution(
             return False, {}, f"{prefix}: role execution budget exceeded ({role_budget_seconds}s)", "acp" if requires_acp else "agent"
         round_no += 1
         call_timeout = max(1, min(current_timeout, remaining_budget))
+        idle_timeout = max(1, int(subagent_idle_timeout))
+        if idle_timeout > 0:
+            call_timeout = min(call_timeout, idle_timeout)
 
         if requires_acp:
             ok, parsed, err = run_via_acp(
@@ -1703,6 +1717,7 @@ def run_squad_cycle(
     failed_checks: List[str],
     heartbeat_log: List[Dict[str, Any]] | None = None,
     progress_tracker: ProgressTracker | None = None,
+    subagent_idle_timeout: int = DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
 ) -> Tuple[Dict[str, Any], List[str], str]:
     squad_name = _clean_str(squad_assignment.get("name"))
     maker_key = _clean_str(squad_assignment.get("makerKey"))
@@ -1817,6 +1832,7 @@ def run_squad_cycle(
         session_id=session_id,
         reset_session=(attempt_no == 1),
         attempt_no=attempt_no,
+        subagent_idle_timeout=subagent_idle_timeout,
     )
     if not maker_ok:
         mark_phase("MakerDraft", "failed")
@@ -1864,6 +1880,7 @@ def run_squad_cycle(
         session_id=session_id,
         reset_session=(attempt_no == 1),
         attempt_no=attempt_no,
+        subagent_idle_timeout=subagent_idle_timeout,
     )
     if not reviewer_ok:
         mark_phase("ReviewerGate", "failed")
@@ -1912,6 +1929,7 @@ def run_squad_cycle(
             session_id=session_id,
             reset_session=False,
             attempt_no=attempt_no,
+            subagent_idle_timeout=subagent_idle_timeout,
         )
         if not rework_ok:
             mark_phase("Rework", "failed")
@@ -1957,6 +1975,7 @@ def run_squad_cycle(
             session_id=session_id,
             reset_session=False,
             attempt_no=attempt_no,
+            subagent_idle_timeout=subagent_idle_timeout,
         )
         if not recheck_ok:
             mark_phase("ReviewerRecheck", "failed")
@@ -2008,6 +2027,7 @@ def run_squads(
     failed_checks: List[str],
     heartbeat_log: List[Dict[str, Any]] | None = None,
     progress_tracker: ProgressTracker | None = None,
+    subagent_idle_timeout: int = DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
 ) -> Tuple[List[Dict[str, Any]], List[str], str]:
     packets: List[Dict[str, Any]] = []
     failures: List[str] = []
@@ -2040,6 +2060,7 @@ def run_squads(
                 failed_checks=failed_checks,
                 heartbeat_log=heartbeat_log,
                 progress_tracker=progress_tracker,
+                subagent_idle_timeout=subagent_idle_timeout,
             )
             packets.append(packet)
             failures.extend(local_failures)
@@ -2948,6 +2969,25 @@ def _squad_assignment_from_plan(squad_plan: Dict[str, Any]) -> List[Dict[str, An
     return [item for item in ensure_list(squad_plan.get("squads")) if isinstance(item, dict)]
 
 
+def resolve_final_blocking_reason(
+    *,
+    quality_gate_passed: bool,
+    current_reason: str,
+    last_runtime_reason: str,
+) -> str:
+    if quality_gate_passed:
+        return ""
+    current = _clean_str(current_reason)
+    runtime = _clean_str(last_runtime_reason)
+    if runtime and runtime in RUNTIME_BLOCKING_REASONS:
+        return runtime
+    if runtime and current in {"", "quality_gate_failed"}:
+        return runtime
+    if current:
+        return current
+    return "quality_gate_failed"
+
+
 def build_run_artifact(
     *,
     mission: Dict[str, Any],
@@ -2977,6 +3017,9 @@ def build_run_artifact(
     normalized_heartbeat_log = [item for item in ensure_list(heartbeat_log) if isinstance(item, dict)]
     heartbeat_cfg = heartbeat_config if isinstance(heartbeat_config, dict) else {}
     heartbeat_max_idle = int(heartbeat_cfg.get("maxIdleSeconds", DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS))
+    subagent_idle_timeout = int(
+        heartbeat_cfg.get("subagentIdleTimeoutSeconds", DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS)
+    )
 
     common = evaluate_common_enforcement(
         mission=mission,
@@ -3118,6 +3161,7 @@ def build_run_artifact(
         "skillUseSummary": skill_use_summary,
         "heartbeatConfig": {
             "maxIdleSeconds": heartbeat_max_idle,
+            "subagentIdleTimeoutSeconds": max(1, subagent_idle_timeout),
         },
         "heartbeatLog": normalized_heartbeat_log,
         "heartbeatSummary": common.get("heartbeatSummary", {}),
@@ -3213,7 +3257,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_id = str(uuid.uuid4())
     started_at = now_iso()
     heartbeat_log: List[Dict[str, Any]] = []
-    heartbeat_config = {"maxIdleSeconds": int(getattr(args, "heartbeat_max_idle", DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS))}
+    subagent_idle_timeout = int(
+        getattr(args, "subagent_idle_timeout", DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS)
+    )
+    heartbeat_config = {
+        "maxIdleSeconds": int(getattr(args, "heartbeat_max_idle", DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS)),
+        "subagentIdleTimeoutSeconds": max(1, subagent_idle_timeout),
+    }
     emit_heartbeat(heartbeat_log, actor="main", phase="Intake", status="completed", scope="main", details="mission loaded")
     emit_heartbeat(heartbeat_log, actor="main", phase="Clarify", status="completed", scope="main", details="contract validated")
 
@@ -3277,6 +3327,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 failed_checks=failed_for_next_prompt,
                 heartbeat_log=heartbeat_log,
                 progress_tracker=progress_tracker,
+                subagent_idle_timeout=max(1, subagent_idle_timeout),
             )
             last_group_packets = list(group_packets)
 
@@ -3409,18 +3460,25 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     artifact["attempts"] = list(attempt_records)
     artifact["heartbeatLog"] = [item for item in heartbeat_log if isinstance(item, dict)]
-    artifact["heartbeatConfig"] = {"maxIdleSeconds": int(heartbeat_config.get("maxIdleSeconds", DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS))}
+    artifact["heartbeatConfig"] = {
+        "maxIdleSeconds": int(heartbeat_config.get("maxIdleSeconds", DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS)),
+        "subagentIdleTimeoutSeconds": int(
+            heartbeat_config.get("subagentIdleTimeoutSeconds", DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS)
+        ),
+    }
     artifact["progressReports"] = [item for item in progress_reports if isinstance(item, dict)]
     artifact["sessionCleanup"] = session_cleanup_result
 
     heartbeat_summary = artifact.get("heartbeatSummary") if isinstance(artifact.get("heartbeatSummary"), dict) else {}
+    heartbeat_config = artifact.get("heartbeatConfig") if isinstance(artifact.get("heartbeatConfig"), dict) else {}
     heartbeat_summary["eventCount"] = len(artifact["heartbeatLog"])
     artifact["heartbeatSummary"] = heartbeat_summary
 
-    if not artifact.get("qualityGatePassed", False) and last_blocking_reason and _clean_str(artifact.get("blockingReason")) in {"", "quality_gate_failed"}:
-        artifact["blockingReason"] = last_blocking_reason
-    if not artifact.get("qualityGatePassed", False) and not _clean_str(artifact.get("blockingReason")):
-        artifact["blockingReason"] = "quality_gate_failed"
+    artifact["blockingReason"] = resolve_final_blocking_reason(
+        quality_gate_passed=bool(artifact.get("qualityGatePassed", False)),
+        current_reason=_clean_str(artifact.get("blockingReason")),
+        last_runtime_reason=_clean_str(last_blocking_reason),
+    )
 
     output_path = choose_output_path(run_id, args.output)
     output_path.write_text(json.dumps(artifact, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -3511,6 +3569,7 @@ def build_report_text(artifact: Dict[str, Any]) -> str:
             f"- eventCount: {heartbeat_summary.get('eventCount', 0)}",
             f"- maxObservedGapSeconds: {heartbeat_summary.get('maxObservedGapSeconds', 0)}",
             f"- maxIdleSeconds: {heartbeat_summary.get('maxIdleSeconds', DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS)}",
+            f"- subagentIdleTimeoutSeconds: {heartbeat_config.get('subagentIdleTimeoutSeconds', DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS)}",
         ]
     )
     alerts = ensure_list(heartbeat_summary.get("alerts"))
@@ -3599,6 +3658,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS,
         help="Heartbeat max idle seconds before monitoring check fails (default 180)",
+    )
+    p_run.add_argument(
+        "--subagent-idle-timeout",
+        type=int,
+        default=DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
+        help="Subagent no-progress timeout seconds before role call is marked timeout (default 180)",
     )
     p_run.add_argument("--auto-fix-config", action="store_true", help="Run openclaw doctor --fix when preflight fails")
     p_run.add_argument("--output", default="", help="Artifact path (file or directory)")

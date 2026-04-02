@@ -293,6 +293,34 @@ def parsed_payload(model_obj: dict, run_id: str = "run-x", session_id: str = "si
 
 
 class SuperAgentCliV3Tests(unittest.TestCase):
+    def test_resolve_final_blocking_reason_prefers_runtime_timeout(self):
+        reason = cli.resolve_final_blocking_reason(
+            quality_gate_passed=False,
+            current_reason="source_unreachable",
+            last_runtime_reason="agent_timeout",
+        )
+        self.assertEqual(reason, "agent_timeout")
+
+    def test_resolve_final_blocking_reason_fallbacks(self):
+        reason = cli.resolve_final_blocking_reason(
+            quality_gate_passed=False,
+            current_reason="quality_gate_failed",
+            last_runtime_reason="source_unreachable",
+        )
+        self.assertEqual(reason, "source_unreachable")
+        reason2 = cli.resolve_final_blocking_reason(
+            quality_gate_passed=False,
+            current_reason="",
+            last_runtime_reason="",
+        )
+        self.assertEqual(reason2, "quality_gate_failed")
+        reason3 = cli.resolve_final_blocking_reason(
+            quality_gate_passed=True,
+            current_reason="agent_timeout",
+            last_runtime_reason="agent_timeout",
+        )
+        self.assertEqual(reason3, "")
+
     def test_validate_mission_contract_missing(self):
         errors = cli.validate_mission_contract({"Mission": "x"})
         self.assertIn("Missing required key: Context", errors)
@@ -464,6 +492,38 @@ class SuperAgentCliV3Tests(unittest.TestCase):
         self.assertTrue(isinstance(parsed.get("modelJson"), dict))
         first_call = mocked_agent.call_args_list[0].kwargs
         self.assertEqual(first_call.get("session_id"), "superagent:agent:run-retry:a1:research-reviewer")
+
+    def test_run_role_execution_caps_timeout_by_subagent_idle_timeout(self):
+        with mock.patch(
+            "superagent_cli.run_via_agent",
+            return_value=(
+                True,
+                parsed_payload(
+                    reviewer_model("sig", status="approved"),
+                    run_id="cap-run",
+                    session_id="cap-sid",
+                ),
+                "",
+            ),
+        ) as mocked_agent:
+            ok, parsed, err, path = cli.run_role_execution(
+                role_key="research-reviewer",
+                requires_acp=False,
+                run_id="run-cap",
+                agent_id="main",
+                prompt="only json",
+                timeout=90,
+                thinking="high",
+                session_id="",
+                reset_session=True,
+                subagent_idle_timeout=12,
+            )
+        self.assertTrue(ok)
+        self.assertEqual(err, "")
+        self.assertEqual(path, "agent")
+        first_call = mocked_agent.call_args_list[0].kwargs
+        self.assertEqual(first_call.get("timeout"), 12)
+        self.assertTrue(isinstance(parsed.get("modelJson"), dict))
 
     def test_run_role_execution_retries_on_runtime_lock_error(self):
         with mock.patch(
@@ -952,6 +1012,8 @@ class SuperAgentCliV3Tests(unittest.TestCase):
         self.assertIn("progressReports", artifact)
         self.assertIn("progressSummary", artifact)
         self.assertIn("sessionCleanup", artifact)
+        self.assertIn("heartbeatConfig", artifact)
+        self.assertIn("subagentIdleTimeoutSeconds", artifact["heartbeatConfig"])
 
     def test_progress_hard_fail_sets_blocking_reason(self):
         mission = mission_payload("做市场调研")

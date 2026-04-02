@@ -30,7 +30,7 @@ DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_HEARTBEAT_MAX_IDLE_SECONDS = 180
 DEFAULT_PROGRESS_INTERVAL_SECONDS = 300
 DEFAULT_PROGRESS_ALLOWED_DRIFT_SECONDS = 5
-DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS = 180
+DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS = 300
 MIN_ROLE_SUBPROCESS_TIMEOUT_SECONDS = 15
 ROLE_SUBPROCESS_TIMEOUT_GRACE_SECONDS = 5
 MAX_ROLE_RETRY_TIMEOUT_SECONDS = 120
@@ -3663,7 +3663,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--subagent-idle-timeout",
         type=int,
         default=DEFAULT_SUBAGENT_IDLE_TIMEOUT_SECONDS,
-        help="Subagent no-progress timeout seconds before role call is marked timeout (default 180)",
+        help="Subagent no-progress timeout seconds before role call is marked timeout (default 300)",
     )
     p_run.add_argument("--auto-fix-config", action="store_true", help="Run openclaw doctor --fix when preflight fails")
     p_run.add_argument("--output", default="", help="Artifact path (file or directory)")

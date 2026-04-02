@@ -299,7 +299,7 @@ DevelopmentGate 必须检查：
 命令：
 ```bash
 superagent validate --mission <path>
-superagent run --mission <path> --agent main [--session-id <id>] [--timeout 300] [--thinking high|xhigh] [--max-attempts 1|2|3] [--heartbeat-max-idle 180] [--subagent-idle-timeout 180] [--auto-fix-config] [--output <path>]
+superagent run --mission <path> --agent main [--session-id <id>] [--timeout 300] [--thinking high|xhigh] [--max-attempts 1|2|3] [--heartbeat-max-idle 180] [--subagent-idle-timeout 300] [--auto-fix-config] [--output <path>]
 superagent report --run <path>
 ```
 
